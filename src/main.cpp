@@ -4,7 +4,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/noise.hpp>
-
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -55,7 +54,6 @@ void mouse_callback(GLFWwindow* window, double xpos, double ypos)
 
 int main()
 {
-
     glfwInit();
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -193,7 +191,9 @@ float vertices[] = {
     float max_height = 1.0f;
     float percistence = 0.1f;
 
-    glEnable(GL_CULL_FACE);  
+    float render_distance = 50.0f;
+
+    glEnable(GL_CULL_FACE);
 
     while (!glfwWindowShouldClose(window))
     {
@@ -240,8 +240,8 @@ float vertices[] = {
         glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         glBindVertexArray(VAO);
-        for (int x=camera.position.x-50; x<camera.position.x+50; x+=1) {
-            for (int z=camera.position.z-50; z<camera.position.z+50; z+=1) {
+        for (int x=camera.position.x-render_distance; x<camera.position.x+render_distance; x+=1) {
+            for (int z=camera.position.z-render_distance; z<camera.position.z+render_distance; z+=1) {
                 glm::vec2 chunk_coords = glm::vec2((int)x/8,(int)z/8);
                 model = glm::mat4(1);
                 model = glm::translate(model, glm::vec3(x,octavesperlin(x,z,cell_size, octaves, percistence, seed)*max_height,z));
@@ -265,6 +265,10 @@ float vertices[] = {
         ImGui::SliderFloat("Max height", &max_height, 1.0f, 100.0f);
         ImGui::SliderFloat("Percistence", &percistence, 1.0f, 64.0f);
         ImGui::SliderFloat("Seed", &seed, 1.0f, 64.0f);
+        ImGui::End();
+
+        ImGui::Begin("Graphics Congiuration");
+        ImGui::SliderFloat("Render distance", &render_distance, 1.0f, 100.0f);
         ImGui::End();
 
         ImGui::Render();
