@@ -14,6 +14,7 @@
 #include "imgui/backends/imgui_impl_glfw.h"
 #include "imgui/backends/imgui_impl_opengl3.h"
 #include "textures.hpp"
+#include "simplex.hpp"
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void processInput(GLFWwindow *window);
@@ -76,7 +77,6 @@ int main()
         return -1;
     }
 
-    // Setup Dear ImGui context
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO(); (void)io;
@@ -84,7 +84,6 @@ int main()
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
-    // Setup Dear ImGui style
     ImGuiStyle& style = ImGui::GetStyle();
     ImGui::StyleColorsDark();
     //ImGui::StyleColorsLight();
@@ -98,48 +97,61 @@ int main()
 
     Shader testShader = Shader("src/shaders/vertex.glsl","src/shaders/frag.glsl");
 
+    enum TerrainAlgos {
+        PERLIN,
+        SIMPLEX
+    };
+
+    enum TerrainAlgos currentAlgorithm = PERLIN;
+
+    struct TerrainSettings {
+        float seed;
+        float persistence;
+        float octaves;
+        float max_height;
+        float scale;
+    };
+
+    struct TerrainSettings simplexSettings = {0, 1, 0, 0, 1};
+    struct TerrainSettings perlinSettings = {0, 1, 0, 0, 1};
+
     float vertices[] = {
         -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
-         0.5f, -0.5f, -0.5f,  1.0f, 0.0f,
-         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
-         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
-        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f,
+        0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
+        0.5f, -0.5f, -0.5f,  1.0f, 0.0f,
+        0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
         -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
-
+        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f,
         -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
-         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
-         0.5f,  0.5f,  0.5f,  1.0f, 1.0f,
-         0.5f,  0.5f,  0.5f,  1.0f, 1.0f,
+        0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
+        0.5f,  0.5f,  0.5f,  1.0f, 1.0f,
+        0.5f,  0.5f,  0.5f,  1.0f, 1.0f,
         -0.5f,  0.5f,  0.5f,  0.0f, 1.0f,
         -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
-
         -0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
         -0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
         -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
         -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
         -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
         -0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
-
-         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
-         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
-         0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
-         0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
-         0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
-         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
-
+        0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+        0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
+        0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
+        0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
+        0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+        0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
         -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
-         0.5f, -0.5f, -0.5f,  1.0f, 1.0f,
-         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
-         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
+        0.5f, -0.5f, -0.5f,  1.0f, 1.0f,
+        0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
+        0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
         -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
         -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
-
         -0.5f,  0.5f, -0.5f,  0.0f, 1.0f,
-         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
-         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
-         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
-        -0.5f,  0.5f,  0.5f,  0.0f, 0.0f,
-        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f
+        0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+        0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
+        0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f,
+        -0.5f,  0.5f,  0.5f,  0.0f, 0.0f
     };
 
     // float vertices[] = {
@@ -159,6 +171,8 @@ int main()
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
 
+    // glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+    // glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(sizeof(float)*3));
@@ -199,9 +213,10 @@ int main()
 
     float render_distance = 50.0f;
 
-    // glEnable(GL_CULL_FACE);
+    bool face_culling = false;
+    bool polygon_mode = false;
 
-    unsigned int grassTexture = setTextureBuffer("./src/images.jpg");
+    Texture grassTexture = Texture("./src/images.jpg", false);
 
     while (!glfwWindowShouldClose(window))
     {
@@ -238,7 +253,7 @@ int main()
                 glfwSetCursorPosCallback(window, mouse_callback);
                 glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);  
             } else {
-                glfwSetCursorPosCallback(window, nullptr);  
+                glfwSetCursorPosCallback(window, nullptr);
                 glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
             }
             toggle_mouse = !toggle_mouse;
@@ -248,15 +263,17 @@ int main()
         glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        bindTexture(grassTexture);
+        grassTexture.bindTexture(GL_TEXTURE0);
         glBindVertexArray(VAO);
         for (int x=camera.position.x-render_distance; x<camera.position.x+render_distance; x+=1) {
             for (int z=camera.position.z-render_distance; z<camera.position.z+render_distance; z+=1) {
                 glm::vec2 chunk_coords = glm::vec2((int)x/8,(int)z/8);
                 model = glm::mat4(1);
-                model = glm::translate(model, glm::vec3(x,octavesperlin(x,z,cell_size, octaves, percistence, seed)*max_height,z));
-                // std::cout << perlina(x,z)*10 << std::endl;
-                // model = glm::translate(model, glm::vec3(x,1,z));
+                if (currentAlgorithm == PERLIN) {
+                    model = glm::translate(model, glm::vec3(x,octavesperlin(x,z,perlinSettings.scale, perlinSettings.octaves, perlinSettings.persistence, perlinSettings.seed)*perlinSettings.max_height,z));
+                } else if (currentAlgorithm == SIMPLEX) {
+                    model = glm::translate(model, glm::vec3(x,simplex(x*simplexSettings.scale, z*simplexSettings.scale, simplexSettings.seed)*simplexSettings.max_height,z));
+                }
                 glUseProgram(testShader.shaderProgram);
                 testShader.setUniform("model", model);
                 testShader.setUniform("projection",projection);
@@ -269,16 +286,52 @@ int main()
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        ImGui::Begin("Perlin noise configuration");
-        ImGui::SliderFloat("Scale", &cell_size, 1.0f, 100.0f);
-        ImGui::SliderFloat("Octaves", &octaves, 1.0f, 10.0f);
-        ImGui::SliderFloat("Max height", &max_height, 1.0f, 100.0f);
-        ImGui::SliderFloat("Percistence", &percistence, 1.0f, 64.0f);
-        ImGui::SliderFloat("Seed", &seed, 1.0f, 64.0f);
+        ImGui::Begin("Terrain settings");
+        ImGui::Text("Perlin noise settings");
+        if (ImGui::Button("Enable perlin")) {
+            currentAlgorithm = PERLIN;
+        };
+        ImGui::SliderFloat("Scale", &(perlinSettings.scale), 1.0f, 100.0f);
+        ImGui::SliderFloat("Octaves", &(perlinSettings.octaves), 1.0f, 10.0f);
+        ImGui::SliderFloat("Max height", &(perlinSettings.max_height), 1.0f, 100.0f);
+        ImGui::SliderFloat("Percistence", &(perlinSettings.persistence), 1.0f, 64.0f);
+        ImGui::SliderFloat("Seed", &(perlinSettings.seed), 1.0f, 64.0f);
+
+        ImGui::Text("Simplex noise settings");
+        if (ImGui::Button("Enable simplex")) {
+            currentAlgorithm = SIMPLEX;
+        };
+        ImGui::SliderFloat("Scale2", &(simplexSettings.scale), 0.0f, 1.0f);
+        ImGui::SliderFloat("Octaves2", &(simplexSettings.octaves), 1.0f, 10.0f);
+        ImGui::SliderFloat("Max height2", &(simplexSettings.max_height), 1.0f, 100.0f);
+        ImGui::SliderFloat("Percistence2", &(simplexSettings.persistence), 1.0f, 64.0f);
+        ImGui::SliderFloat("Seed2", &(simplexSettings.seed), 1.0f, 64.0f);
         ImGui::End();
 
         ImGui::Begin("Graphics Congiuration");
         ImGui::SliderFloat("Render distance", &render_distance, 1.0f, 100.0f);
+        ImGui::Text((std::string("Frames per second: ")+ std::to_string(1/deltaTime)).c_str());
+        ImGui::Text((std::string("Seconds per frame: ")+ std::to_string(deltaTime)).c_str());
+        if (ImGui::Button("Face culling")) {
+            if (face_culling) {
+                glDisable(GL_CULL_FACE);
+                face_culling = false;
+            } else {
+                glEnable(GL_CULL_FACE);
+                face_culling = true;
+            }
+        }
+
+        if (ImGui::Button("Line mode")) {
+            if (polygon_mode) {
+                glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+                face_culling = false;
+            } else {
+                glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+                face_culling = true;
+            }
+        }
+
         ImGui::End();
 
         ImGui::Render();

@@ -1,53 +1,44 @@
-#include "glad/glad.h"
-#include <GLFW/glfw3.h>
-
+#include "textures.hpp"
+#include <glad/glad.h>
 #define STB_IMAGE_IMPLEMENTATION
-#include "stb_image.h"
+#include <stb_image.h>
 #include <stdbool.h>
-unsigned char* load_data(int *width, int *height, int *nrChannels, const char* path, bool is_flip) {
-  stbi_set_flip_vertically_on_load(is_flip);
-  unsigned char *img_data = stbi_load(path, width, height, nrChannels, 0);
-  
-  if (!img_data) {
-      printf("Failed to load texture!\n");
-      return NULL;
+
+Texture::Texture(const char* fp, bool flip) {
+  if (flip) {
+    stbi_set_flip_vertically_on_load(flip);
   }
 
-  return img_data;
-}
-
-void generateTexture(unsigned int* textureId) {
-  glGenTextures(1, textureId);
-}
-void bindTexture(unsigned int textureId) {
-  glBindTexture(GL_TEXTURE_2D, textureId);
-}
-void uploadTexture(int width, int height, int nrChannels, unsigned char* img_data, GLenum texture_type) {
-  GLenum format;
-
-  if (nrChannels == 1)
-      format = GL_RED;
-  else if (nrChannels == 3)
-      format = GL_RGB;
-  else if (nrChannels == 4)
-      format = GL_RGBA;
-  glTexImage2D(texture_type, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, img_data);
-  glGenerateMipmap(GL_TEXTURE_2D);
-}
-void setTexParameters() {
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-}
-
-unsigned int setTextureBuffer(const char* path) {
   int width, height, nrChannels;
-  unsigned char *img_data = load_data(&width, &height, &nrChannels, path, true);
-  unsigned int textureId;
-  generateTexture(&textureId);
-  bindTexture(textureId);
-  uploadTexture(width, height, nrChannels, img_data, GL_TEXTURE_2D);
-  setTexParameters();
-  return textureId;
-};
+  unsigned char* texPixels = stbi_load(fp, &width, &height, &nrChannels, 0);
+
+  glGenTextures(1, &(Texture::texture));
+  glBindTexture(GL_TEXTURE_2D, Texture::texture);
+
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+  switch (nrChannels) {
+    case 3:
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, texPixels);
+      break;
+    case 4:
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, texPixels);
+      break;
+  }
+
+  glGenerateMipmap(GL_TEXTURE_2D);
+  stbi_image_free(texPixels);
+}
+
+
+Texture::Texture() {
+}
+
+void Texture::bindTexture(int textureUnit) {
+  glActiveTexture(textureUnit);
+  glBindTexture(GL_TEXTURE_2D, Texture::texture);
+}

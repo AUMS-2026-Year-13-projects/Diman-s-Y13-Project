@@ -53,7 +53,7 @@ glm::vec2 hash(glm::vec2 v, float seed)
 {
     // std::srand((v.x * 374761393 + v.y * 668265263) * seed);
     int hash = permutation[permutation[(int)v.x&255]+((int)v.y&255) + ((int)seed & 255)];
-    return gradient_vectors[hash % 7];
+    return gradient_vectors[hash % 8];
 }
 
 float ease_function(float t) {

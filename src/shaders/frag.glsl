@@ -7,6 +7,6 @@ in vec2 TexCoords;
 
 void main()
 {
-    FragColor = vec4(texture(t, TexCoords));
+    FragColor = texture(t, TexCoords);
     // FragColor = vec4(1,1,1,1);
 }
