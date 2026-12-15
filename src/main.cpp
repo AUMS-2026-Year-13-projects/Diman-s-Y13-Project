@@ -270,7 +270,8 @@ int main()
                 glm::vec2 chunk_coords = glm::vec2((int)x/8,(int)z/8);
                 model = glm::mat4(1);
                 if (currentAlgorithm == PERLIN) {
-                    model = glm::translate(model, glm::vec3(x,octavesperlin(x,z,perlinSettings.scale, perlinSettings.octaves, perlinSettings.persistence, perlinSettings.seed)*perlinSettings.max_height,z));
+                    // model = glm::translate(model, glm::vec3(x,octavesperlin(x,z,perlinSettings.scale, perlinSettings.octaves, perlinSettings.persistence, perlinSettings.seed)*perlinSettings.max_height,z));
+                    model = glm::translate(model, glm::vec3(x,perlina(x,z,perlinSettings.scale, perlinSettings.seed)*perlinSettings.max_height,z));
                 } else if (currentAlgorithm == SIMPLEX) {
                     model = glm::translate(model, glm::vec3(x,simplex(x*simplexSettings.scale, z*simplexSettings.scale, simplexSettings.seed)*simplexSettings.max_height,z));
                 }
