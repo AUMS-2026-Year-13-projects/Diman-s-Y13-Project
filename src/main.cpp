@@ -63,7 +63,6 @@ int main()
     style.FrameRounding = 3.0f;
     style.GrabRounding = 3.0f;
 
-    // ImGui installs and manages its own GLFW callbacks.
     ImGui_ImplGlfw_InitForOpenGL(window, true);
 
     const char* glsl_version = nullptr;
