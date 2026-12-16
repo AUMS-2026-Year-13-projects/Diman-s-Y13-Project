@@ -21,38 +21,12 @@ void processInput(GLFWwindow *window);
 
 const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 600;
-float lastX = SCR_WIDTH/2;
-float lastY = SCR_HEIGHT/2;
+double lastX = SCR_WIDTH/2;
+double lastY = SCR_HEIGHT/2;
 
 Camera camera = Camera(90.0f, glm::vec3(0,0,5.0f));
 
-// g++ src/main.cpp src/glad.c src/utils/shaders.cpp src/utils/camera.cpp src/utils/perlin.cpp src/utils/textures.cpp include/imgui/imgui.cpp include/imgui/imgui_draw.cpp include/imgui/imgui_tables.cpp include/imgui/imgui_widgets.cpp include/imgui/backends/imgui_impl_glfw.cpp include/imgui/backends/imgui_impl_opengl3.cpp -Iinclude/ -Iinclude/imgui/ -Iinclude/imgui/backends/ -Llib -lglfw3 -lopengl32 -lgdi32 -o main.exe && main.exe
-
-void mouse_callback(GLFWwindow* window, double xpos, double ypos)
-{
-    float xoffset = xpos - lastX;
-    float yoffset = lastY - ypos; 
-    lastX = xpos;
-    lastY = ypos;
-
-    float sensitivity = 0.05f;
-    xoffset *= sensitivity;
-    yoffset *= sensitivity;
-
-    camera.yaw += xoffset;
-    camera.pitch += yoffset;
-
-    if(camera.pitch > 89.0f)
-        camera.pitch = 89.0f;
-    if(camera.pitch < -89.0f)
-        camera.pitch = -89.0f;
-
-    glm::vec3 direction;
-    direction.x = cos(glm::radians(camera.yaw)) * cos(glm::radians(camera.pitch));
-    direction.y = sin(glm::radians(camera.pitch));
-    direction.z = sin(glm::radians(camera.yaw)) * cos(glm::radians(camera.pitch));
-    camera.direction = glm::normalize(direction);
-}
+bool toggle_mouse = false;
 
 int main()
 {
@@ -68,6 +42,7 @@ int main()
         glfwTerminate();
         return -1;
     }
+
     glfwMakeContextCurrent(window);
     glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
 
@@ -80,18 +55,17 @@ int main()
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO(); (void)io;
-    io.WantCaptureMouse = true;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
     ImGuiStyle& style = ImGui::GetStyle();
     ImGui::StyleColorsDark();
-    //ImGui::StyleColorsLight();
-    //style.FontSizeBase = 16.0f;
     style.FrameRounding = 3.0f;
     style.GrabRounding = 3.0f;
 
+    // ImGui installs and manages its own GLFW callbacks.
     ImGui_ImplGlfw_InitForOpenGL(window, true);
+
     const char* glsl_version = nullptr;
     ImGui_ImplOpenGL3_Init(glsl_version);
 
@@ -154,15 +128,6 @@ int main()
         -0.5f,  0.5f,  0.5f,  0.0f, 0.0f
     };
 
-    // float vertices[] = {
-    //     -0.5f, 0, -0.5f,
-    //      0.5f, 0, -0.5f,
-    //      0.5f, 0, 0.5f,
-    //      0.5f, 0, 0.5f, 
-    //     -0.5f, 0, 0.5f,
-    //     -0.5f, 0, -0.5f,
-    // };
-
     unsigned int VBO, VAO;
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
@@ -171,14 +136,11 @@ int main()
     glBindBuffer(GL_ARRAY_BUFFER, VBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
 
-    // glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-    // glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(sizeof(float)*3));
     glEnableVertexAttribArray(1);
-    glBindBuffer(GL_ARRAY_BUFFER, 0); 
-
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
 
     glm::mat4 projection = glm::mat4(1.0f);
@@ -188,26 +150,16 @@ int main()
 
     glm::mat4 model = glm::mat4(1.0f);
 
-    // glfwSetCursorPosCallback(window, mouse_callback);  
-    // glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);  
-
     float angle = 0;
     float lastFrame = 0.0f;
     float deltaTime = 0.0f;
-    
+
     static float cell_size = 1;
     float octaves = 1;
     float seed = 1;
 
     std::vector<float> saved_world;
-    
-    // for (int x=camera.position.x-50; x<camera.position.x+50; x+=1) (int){
-    //     for (int z=camera.position.z-50; z<camera.position.z+50; z+=1) {
-    //         glm::vec2 chunk_coords = glm::vec2((int)x/8,(int)z/8);
-    //     }
-    // }
 
-    bool toggle_mouse = false;
     float max_height = 1.0f;
     float percistence = 0.1f;
 
@@ -222,12 +174,14 @@ int main()
     {
         float currentFrame = glfwGetTime();
         deltaTime = currentFrame - lastFrame;
-        lastFrame = currentFrame; 
+        lastFrame = currentFrame;
         float speed = 5.5f * deltaTime;
 
         view = glm::lookAt(camera.position,camera.position + camera.direction, glm::vec3(0.0f, 1.0f, 0.0f));
+
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
             glfwSetWindowShouldClose(window, true);
+
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
             glm::vec3 tempDir = glm::normalize(glm::vec3(camera.direction.x, 0, camera.direction.z));
             camera.position += (tempDir * speed);
@@ -248,33 +202,73 @@ int main()
         if (glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS) {
             camera.position.y -= speed;
         }
-        if (glfwGetKey(window, GLFW_KEY_J) == GLFW_PRESS) {
-            if (toggle_mouse == true) {
-                glfwSetCursorPosCallback(window, mouse_callback);
-                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);  
+
+        static bool jPressed = false;
+
+        if (glfwGetKey(window, GLFW_KEY_J) == GLFW_PRESS && !jPressed) {
+            toggle_mouse = !toggle_mouse;
+
+            if (toggle_mouse) {
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+                glfwGetCursorPos(window, &lastX, &lastY);
             } else {
-                glfwSetCursorPosCallback(window, nullptr);
                 glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
             }
-            toggle_mouse = !toggle_mouse;
+
+            jPressed = true;
+        }
+
+        if (glfwGetKey(window, GLFW_KEY_J) == GLFW_RELEASE) {
+            jPressed = false;
+        }
+
+        if (toggle_mouse) {
+            double xpos, ypos;
+            glfwGetCursorPos(window, &xpos, &ypos);
+
+            float xoffset = xpos - lastX;
+            float yoffset = lastY - ypos;
+
+            lastX = xpos;
+            lastY = ypos;
+
+            float sensitivity = 0.05f;
+
+            camera.yaw += xoffset * sensitivity;
+            camera.pitch += yoffset * sensitivity;
+
+            if (camera.pitch > 89.0f)
+                camera.pitch = 89.0f;
+            if (camera.pitch < -89.0f)
+                camera.pitch = -89.0f;
+
+            glm::vec3 direction;
+            direction.x = cos(glm::radians(camera.yaw)) * cos(glm::radians(camera.pitch));
+            direction.y = sin(glm::radians(camera.pitch));
+            direction.z = sin(glm::radians(camera.yaw)) * cos(glm::radians(camera.pitch));
+
+            camera.direction = glm::normalize(direction);
         }
 
         camera.right = glm::normalize(glm::cross(camera.direction, glm::vec3(0,1,0)));
+
         glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         grassTexture.bindTexture(GL_TEXTURE0);
         glBindVertexArray(VAO);
+
         for (int x=camera.position.x-render_distance; x<camera.position.x+render_distance; x+=1) {
             for (int z=camera.position.z-render_distance; z<camera.position.z+render_distance; z+=1) {
                 glm::vec2 chunk_coords = glm::vec2((int)x/8,(int)z/8);
                 model = glm::mat4(1);
+
                 if (currentAlgorithm == PERLIN) {
-                    // model = glm::translate(model, glm::vec3(x,octavesperlin(x,z,perlinSettings.scale, perlinSettings.octaves, perlinSettings.persistence, perlinSettings.seed)*perlinSettings.max_height,z));
                     model = glm::translate(model, glm::vec3(x,perlina(x,z,perlinSettings.scale, perlinSettings.seed)*perlinSettings.max_height,z));
                 } else if (currentAlgorithm == SIMPLEX) {
                     model = glm::translate(model, glm::vec3(x,simplex(x*simplexSettings.scale, z*simplexSettings.scale, simplexSettings.seed)*simplexSettings.max_height,z));
                 }
+
                 glUseProgram(testShader.shaderProgram);
                 testShader.setUniform("model", model);
                 testShader.setUniform("projection",projection);
@@ -289,9 +283,11 @@ int main()
 
         ImGui::Begin("Terrain settings");
         ImGui::Text("Perlin noise settings");
+
         if (ImGui::Button("Enable perlin")) {
             currentAlgorithm = PERLIN;
-        };
+        }
+
         ImGui::SliderFloat("Scale", &(perlinSettings.scale), 1.0f, 100.0f);
         ImGui::SliderFloat("Octaves", &(perlinSettings.octaves), 1.0f, 10.0f);
         ImGui::SliderFloat("Max height", &(perlinSettings.max_height), 1.0f, 100.0f);
@@ -299,20 +295,24 @@ int main()
         ImGui::SliderFloat("Seed", &(perlinSettings.seed), 1.0f, 64.0f);
 
         ImGui::Text("Simplex noise settings");
+
         if (ImGui::Button("Enable simplex")) {
             currentAlgorithm = SIMPLEX;
-        };
+        }
+
         ImGui::SliderFloat("Scale2", &(simplexSettings.scale), 0.0f, 1.0f);
         ImGui::SliderFloat("Octaves2", &(simplexSettings.octaves), 1.0f, 10.0f);
         ImGui::SliderFloat("Max height2", &(simplexSettings.max_height), 1.0f, 100.0f);
         ImGui::SliderFloat("Percistence2", &(simplexSettings.persistence), 1.0f, 64.0f);
         ImGui::SliderFloat("Seed2", &(simplexSettings.seed), 1.0f, 64.0f);
+
         ImGui::End();
 
         ImGui::Begin("Graphics Congiuration");
         ImGui::SliderFloat("Render distance", &render_distance, 1.0f, 100.0f);
         ImGui::Text((std::string("Frames per second: ")+ std::to_string(1/deltaTime)).c_str());
         ImGui::Text((std::string("Seconds per frame: ")+ std::to_string(deltaTime)).c_str());
+
         if (ImGui::Button("Face culling")) {
             if (face_culling) {
                 glDisable(GL_CULL_FACE);
