@@ -15,6 +15,7 @@
 #include "imgui/backends/imgui_impl_opengl3.h"
 #include "textures.hpp"
 #include "simplex.hpp"
+#include <chrono>
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void processInput(GLFWwindow *window);
@@ -23,6 +24,9 @@ const unsigned int SCR_WIDTH = 800;
 const unsigned int SCR_HEIGHT = 600;
 double lastX = SCR_WIDTH/2;
 double lastY = SCR_HEIGHT/2;
+
+float cpu_time = 0.0f;
+float terrain_gen_time = 0.0f;
 
 Camera camera = Camera(90.0f, glm::vec3(0,0,5.0f));
 
@@ -87,6 +91,8 @@ int main()
 
     struct TerrainSettings simplexSettings = {0, 1, 0, 0, 1};
     struct TerrainSettings perlinSettings = {0, 1, 0, 0, 1};
+
+    std::vector<float> height_map = {};
 
     float vertices[] = {
         -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
@@ -171,6 +177,7 @@ int main()
 
     while (!glfwWindowShouldClose(window))
     {
+        auto cpu_frame_start = std::chrono::high_resolution_clock::now();
         float currentFrame = glfwGetTime();
         deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
@@ -257,22 +264,33 @@ int main()
         grassTexture.bindTexture(GL_TEXTURE0);
         glBindVertexArray(VAO);
 
+        auto terrain_gen_start = std::chrono::high_resolution_clock::now();
+        height_map = {};
+        for (int x=camera.position.x-render_distance; x<camera.position.x+render_distance; x+=1) {
+            for (int z=camera.position.z-render_distance; z<camera.position.z+render_distance; z+=1) {
+                if (currentAlgorithm == PERLIN) {
+                    height_map.push_back(perlina(x,z,perlinSettings.scale, perlinSettings.seed)*perlinSettings.max_height);
+                } else if (currentAlgorithm == SIMPLEX) {
+                    height_map.push_back(simplex(x*simplexSettings.scale, z*simplexSettings.scale, simplexSettings.seed)*simplexSettings.max_height);
+                }
+            }
+        }
+        auto terrain_gen_finish = std::chrono::high_resolution_clock::now();
+        terrain_gen_time = std::chrono::duration<float, std::milli>(terrain_gen_finish - terrain_gen_start).count();
+
+        int index = 0;
         for (int x=camera.position.x-render_distance; x<camera.position.x+render_distance; x+=1) {
             for (int z=camera.position.z-render_distance; z<camera.position.z+render_distance; z+=1) {
                 glm::vec2 chunk_coords = glm::vec2((int)x/8,(int)z/8);
                 model = glm::mat4(1);
-
-                if (currentAlgorithm == PERLIN) {
-                    model = glm::translate(model, glm::vec3(x,perlina(x,z,perlinSettings.scale, perlinSettings.seed)*perlinSettings.max_height,z));
-                } else if (currentAlgorithm == SIMPLEX) {
-                    model = glm::translate(model, glm::vec3(x,simplex(x*simplexSettings.scale, z*simplexSettings.scale, simplexSettings.seed)*simplexSettings.max_height,z));
-                }
-
+                model = glm::translate(model, glm::vec3(x,height_map[index],z));
                 glUseProgram(testShader.shaderProgram);
                 testShader.setUniform("model", model);
                 testShader.setUniform("projection",projection);
                 testShader.setUniform("view", view);
                 glDrawArrays(GL_TRIANGLES, 0, 36);
+
+                index++;
             }
         }
 
@@ -311,6 +329,8 @@ int main()
         ImGui::SliderFloat("Render distance", &render_distance, 1.0f, 100.0f);
         ImGui::Text((std::string("Frames per second: ")+ std::to_string(1/deltaTime)).c_str());
         ImGui::Text((std::string("Seconds per frame: ")+ std::to_string(deltaTime)).c_str());
+        ImGui::Text((std::string("CPU frame time in milliseconds: ") + std::to_string(cpu_time)).c_str());
+        ImGui::Text((std::string("Terrain generation time in milliseconds: ") + std::to_string(terrain_gen_time)).c_str());
 
         if (ImGui::Button("Face culling")) {
             if (face_culling) {
@@ -339,6 +359,8 @@ int main()
 
         glfwSwapBuffers(window);
         glfwPollEvents();
+        auto frame_end = std::chrono::high_resolution_clock::now();
+        cpu_time = std::chrono::duration<float, std::milli>(frame_end - cpu_frame_start).count();
     }
 
     glDeleteVertexArrays(1, &VAO);
